@@ -56,3 +56,28 @@ test('select, deselect, and discard a tile with the keyboard',async({page})=>{
  await page.keyboard.press('Enter');
  await expect(page.getByTitle('You discarded '+label,{exact:true})).toBeVisible();
 });
+test('hint, collected flowers, and cancelling then confirming stats reset',async({page})=>{
+ await page.addInitScript(()=>{
+  if(localStorage.getItem('mesa-stats-v1')===null){
+   localStorage.setItem('mesa-stats-v1',JSON.stringify({played:4,won:2,points:30,best:18,lastGame:'known-history'}));
+  }
+ });
+ await page.goto('/');
+ const dialog=page.getByRole('dialog');
+ await page.getByRole('button',{name:'Give me a hint'}).click();
+ await expect(page.getByRole('button',{name:'Dismiss hint'})).toBeVisible();
+ await page.getByRole('button',{name:'Dismiss hint'}).click();
+ await expect(page.getByRole('button',{name:'Dismiss hint'})).toBeHidden();
+ await page.getByRole('button',{name:'View collected bonus flowers'}).click();
+ await expect(dialog.getByRole('heading',{name:'A little flower power.'})).toBeVisible();
+ await dialog.getByRole('button',{name:'Close dialog'}).click();
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Your stats'}).click();
+ await expect(dialog.getByText(/50% win rate/)).toBeVisible();
+ await dialog.getByRole('button',{name:'Reset saved stats'}).click();
+ await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+ await expect(dialog.getByText(/50% win rate/)).toBeVisible();
+ await dialog.getByRole('button',{name:'Reset saved stats'}).click();
+ await dialog.getByRole('button',{name:'Yes, clear saved stats'}).click();
+ await expect(dialog.getByText('Your story begins with the first hand.')).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mesa-stats-v1')).played)).toBe(0);
+});
