@@ -117,3 +117,51 @@ test('table controls toggle sound and an opponent takes a turn after a discard',
  await page.getByRole('button',{name:'Turn sound off'}).click();
  await expect(page.getByRole('button',{name:'Turn sound on'})).toBeVisible();
 });
+
+test('self-drawn Mahjongg credits the result once and carries points to the next hand',async({page})=>{
+ await page.addInitScript(()=>{Math.random=()=>36644/4294967296;});
+ await page.goto('/');
+ await page.getByRole('button',{name:'Mahjongg!',exact:true}).click();
+ const dialog=page.getByRole('dialog');
+ await expect(dialog.getByRole('heading',{name:'Mahjongg! Nicely played.'})).toBeVisible();
+ await expect(dialog).toContainText('BÚNOT · SELF-DRAWN WIN');
+ await expect(dialog).toContainText('Five sets and a pair, all brought together.');
+ await expect(dialog.locator('.result-score strong')).toHaveText(/\+40\s*pts/);
+ const stats=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mesa-stats-v1')));
+ await expect.poll(stats).toMatchObject({played:1,won:1,points:40,best:40});
+ const credited=await stats();
+
+ await dialog.getByRole('button',{name:'Look at the table'}).click();
+ await expect(dialog).toBeHidden();
+ await page.getByRole('button',{name:'View result'}).click();
+ await expect(dialog.locator('.result-score strong')).toHaveText(/\+40\s*pts/);
+ expect(await stats()).toEqual(credited);
+ await page.evaluate(()=>{Math.random=()=>81545/4294967296;});
+ await dialog.getByRole('button',{name:'Play another hand'}).click();
+ await expect(dialog).toBeHidden();
+ await expect(page.locator('.score-row--you strong')).toHaveText('40');
+
+ await page.getByRole('button',{name:'Mahjongg!',exact:true}).click();
+ await expect(dialog).toContainText('Seven pairs and a pung. A beautiful siete pares.');
+ await expect(dialog.locator('.result-score strong')).toHaveText(/\+36\s*pts/);
+ await expect.poll(stats).toMatchObject({played:2,won:2,points:76,best:40});
+ expect((await stats()).lastGame).not.toBe(credited.lastGame);
+});
+
+test('secret kang banks a bonus and draws a replacement without passing the turn',async({page})=>{
+ await page.addInitScript(()=>{Math.random=()=>345/4294967296;});
+ await page.goto('/');
+ const hand=page.locator('.hand-tiles[aria-label="Your hand"]');
+ const flowers=page.getByRole('button',{name:'View collected bonus flowers'});
+ const before=Number((await flowers.innerText()).match(/\d+/)?.[0]);
+ expect(Number.isFinite(before)).toBe(true);
+ await expect(hand.getByRole('button',{name:'8 Dots',exact:true})).toHaveCount(4);
+ await page.getByRole('button',{name:'Secret kang',exact:true}).click();
+ const sets=page.locator('[aria-label="Your declared sets"]');
+ await expect(sets.getByText('secret kang')).toBeVisible();
+ await expect(hand.getByRole('button',{name:'8 Dots',exact:true})).toHaveCount(0);
+ await expect(hand.locator('.tile--drawn')).toHaveAttribute('aria-label','7 Bamboo');
+ await expect(flowers).toHaveText(new RegExp('^\\s*'+(before+1)+'\\s*flowers\\s*$','i'));
+ await expect(page.locator('.turn-pill')).toHaveText('Your turn');
+ await expect(page.getByRole('button',{name:'Draw a tile'})).toHaveCount(0);
+});
