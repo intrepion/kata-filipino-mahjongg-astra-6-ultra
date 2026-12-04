@@ -81,3 +81,22 @@ test('hint, collected flowers, and cancelling then confirming stats reset',async
  await expect(dialog.getByText('Your story begins with the first hand.')).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mesa-stats-v1')).played)).toBe(0);
 });
+test('table shortcuts sort tiles, teach a first hand, and recover invalid stats',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('mesa-stats-v1','{broken'));
+ await page.goto('/');
+ const dialog=page.getByRole('dialog');
+ await page.getByRole('button',{name:/first time at the table/i}).click();
+ await expect(dialog.getByRole('heading',{name:'Your first hand starts here.'})).toBeVisible();
+ await dialog.getByRole('button',{name:'Back to the table'}).click();
+ await page.getByRole('button',{name:'Need a hand?'}).click();
+ await expect(dialog.getByRole('heading',{name:'The rules of this table.'})).toBeVisible();
+ await dialog.getByRole('button',{name:'Back to the table'}).click();
+ await page.getByRole('button',{name:'Sorted by suit'}).click();
+ await expect(page.getByRole('status')).toContainText('Tiles are now shown in draw order.');
+ await expect(page.getByRole('button',{name:'Sort tiles'})).toHaveAttribute('aria-pressed','false');
+ await page.getByRole('button',{name:'Sort tiles'}).click();
+ await expect(page.getByRole('status')).toContainText('Tiles sorted by suit and number.');
+ await expect(page.getByRole('button',{name:'Sorted by suit'})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Your stats'}).click();
+ await expect(dialog.getByText('Your story begins with the first hand.')).toBeVisible();
+});
