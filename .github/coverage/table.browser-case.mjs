@@ -100,3 +100,20 @@ test('table shortcuts sort tiles, teach a first hand, and recover invalid stats'
  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Your stats'}).click();
  await expect(dialog.getByText('Your story begins with the first hand.')).toBeVisible();
 });
+test('table controls toggle sound and an opponent takes a turn after a discard',async({page})=>{
+ await page.clock.install({time:new Date('2026-06-15T12:00:00Z')});
+ await page.goto('/');
+ await page.getByRole('button',{name:'Table settings'}).click();
+ const dialog=page.getByRole('dialog');
+ await dialog.getByLabel('Computer pace').selectOption('350');
+ await dialog.getByRole('button',{name:'All set'}).click();
+ await page.getByRole('button',{name:'Turn sound on'}).click();
+ await expect(page.getByRole('button',{name:'Turn sound off'})).toBeVisible();
+ const tile=page.locator('.hand-tiles[aria-label="Your hand"]').getByRole('button').first();
+ await tile.click();
+ await page.getByRole('button',{name:'Discard tile'}).click();
+ await page.clock.runFor(2000);
+ await expect(page.locator('[title^="Mila discarded "], [title^="Lito discarded "], [title^="Rosa discarded "]').first()).toBeVisible();
+ await page.getByRole('button',{name:'Turn sound off'}).click();
+ await expect(page.getByRole('button',{name:'Turn sound on'})).toBeVisible();
+});
