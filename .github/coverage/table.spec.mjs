@@ -38,3 +38,21 @@ test('table preferences, stats, and a fresh deal',async({page})=>{
  await expect(dialog).toBeHidden();
  await expect(page.getByRole('region',{name:'Mahjongg game'})).toBeVisible();
 });
+test('select, deselect, and discard a tile with the keyboard',async({page})=>{
+ await page.goto('/');
+ const hand=page.locator('.hand-tiles[aria-label="Your hand"]');
+ const tile=hand.getByRole('button').first();
+ const discard=page.getByRole('button',{name:'Discard tile'});
+ await expect(discard).toBeDisabled();
+ await tile.click();
+ await expect(tile).toHaveAttribute('aria-pressed','true');
+ await expect(discard).toBeEnabled();
+ await tile.click();
+ await expect(tile).toHaveAttribute('aria-pressed','false');
+ await expect(discard).toBeDisabled();
+ const label=await tile.getAttribute('aria-label');
+ expect(label).toBeTruthy();
+ await tile.click();
+ await page.keyboard.press('Enter');
+ await expect(page.getByTitle('You discarded '+label,{exact:true})).toBeVisible();
+});
