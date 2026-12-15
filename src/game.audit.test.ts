@@ -3,6 +3,8 @@ import {
   advanceAI,
   createGame,
   getActions,
+  getWinningPattern,
+  suggestDiscard,
   isWinningHand,
   reduceGame,
 } from "./game";
@@ -180,5 +182,55 @@ describe("independent Filipino rules audit", () => {
     expect(getActions(next).some((action) => action.type === "win")).toBe(
       false,
     );
+  });
+});
+
+
+describe("defensive table boundaries", () => {
+  it("rejects impossible tile counts and tolerates an empty hint hand", () => {
+    const invalid = tiles("dots", [1, 1, 1, 1, 1, 2, 3, 4, 4, 5, 6, 7, 7, 8, 8, 9, 9]);
+    expect(getWinningPattern(invalid, 0)).toBeNull();
+    expect(suggestDiscard([])).toBeNull();
+    expect(suggestDiscard([tile("dots", 1), tile("bonus", 2)])).not.toBeNull();
+    expect(getWinningPattern(tiles("bamboo", [1, 1]), 5)).toBe("standard");
+  });
+
+  it("keeps AI silent on a human draw, after the result, or without a legal tile", () => {
+    const state = createGame({ seed: 12 });
+    state.phase = "draw";
+    expect(advanceAI(state)).toBe(state);
+    state.phase = "discard";
+    state.currentPlayer = 1;
+    state.players[1].hand = [];
+    expect(advanceAI(state)).toBe(state);
+    state.phase = "finished";
+    expect(advanceAI(state)).toBe(state);
+  });
+
+  it("handles stale drawn IDs and refuses bot-submitted claim actions", () => {
+    const state = createGame({ seed: 13 });
+    state.drawnTileId = "obsolete-tile";
+    expect(getActions(state, 0).every(action => action.type !== "added-kong")).toBe(true);
+    const discarded = tile("bamboo", 2);
+    state.phase = "claim";
+    state.lastDiscard = { tile: discarded, playerId: 0 };
+    state.players[1].hand = tiles("bamboo", [2, 2]);
+    expect(getActions(state, 1)).toContainEqual({ type: "pung" });
+    expect(reduceGame(state, { type: "pung" }, 1)).toBe(state);
+  });
+
+  it("preserves a declared Kang when only bonus tiles remain for its replacement", () => {
+    const state = createGame({ seed: 13 });
+    const four = tiles("bamboo", [2, 2, 2, 2]);
+    state.players[0].hand = four;
+    state.drawnTileId = four[0].id;
+    state.wall = [tile("bonus", 2)];
+    const action = getActions(state, 0).find(action => action.type === "concealed-kong");
+    expect(action).toBeDefined();
+    const result = reduceGame(state, action!);
+    expect(result.players[0].melds[0]?.tiles).toHaveLength(4);
+    expect(result.players[0].flowers.length).toBeGreaterThan(state.players[0].flowers.length);
+    expect(result.phase).toBe("finished");
+    expect(result.drawnTileId).toBeNull();
   });
 });
